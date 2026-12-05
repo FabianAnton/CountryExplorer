@@ -7,92 +7,313 @@
 
 <PageTitle>Country Explorer</PageTitle>
 
-<h1>Country Explorer</h1>
+<div class="dashboard">
 
-<input type="text"
-       class="form-control mb-3"
-       placeholder="Search for a country..."
-       @bind="searchTerm"
-       @bind:event="oninput" />
+    <header class="dashboard-header">
+        <h1>Country Explorer</h1>
+        <p>Explore and compare countries around the world.</p>
+    </header>
 
-<div class="row mb-3">
-    <div class="col">
-        <label for="region">Filter by region</label>
-
-        <select id="region" class="form-select" @bind="selectedRegion">
-            <option value="">All regions</option>
-
-            @foreach (var region in Regions)
-            {
-                <option value="@region">@region</option>
-            }
-        </select>
-    </div>
-
-    <div class="col">
-        <label for="sort">Sort by</label>
-
-        <select id="sort" class="form-select" @bind="sortBy">
-            <option value="nameAsc">Name (A-Z)</option>
-            <option value="nameDesc">Name (Z-A)</option>
-            <option value="populationDesc">Population (Highest)</option>
-            <option value="populationAsc">Population (Lowest)</option>
-            <option value="areaDesc">Area (Largest)</option>
-            <option value="areaAsc">Area (Smallest)</option>
-        </select>
-    </div>
-</div>
-
-@if (countries == null)
-{
-    <p>Loading countries...</p>
-}
-else
-{
-    <p>Showing @FilteredCountries.Count() of @countries.Count countries</p>
-
-    <table class="table table-striped">
-        <thead>
-            <tr>
-                <th>Flag</th>
-                <th>Country</th>
-                <th>Capital</th>
-                <th>Region</th>
-                <th>Population</th>
-                <th>Area (km²)</th>
-            </tr>
-        </thead>
-
-        <tbody>
-            @foreach (var country in FilteredCountries)
-            {
-                <tr>
-                    <td>@country.Flag</td>
-                    <td>@country.Name</td>
-                    <td>@country.Capital</td>
-                    <td>@country.Region</td>
-                    <td>@country.Population?.ToString("N0")</td>
-                    <td>@country.Area?.ToString("N0")</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-
-    @if (!FilteredCountries.Any())
+    @if (isLoading)
     {
-        <p>No matching countries found.</p>
+        <div class="status-message">
+            Loading countries...
+        </div>
     }
-}
+    else if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger">
+            @errorMessage
+        </div>
+
+        <button class="btn btn-primary" @onclick="LoadCountries">
+            Retry
+        </button>
+    }
+    else if (countries != null)
+    {
+        <div class="stats-grid">
+
+            <div class="stat-card">
+                <span>Total Countries</span>
+                <h2>@countries.Count</h2>
+            </div>
+
+            <div class="stat-card">
+                <span>Matching Countries</span>
+                <h2>@FilteredCountries.Count()</h2>
+            </div>
+
+            <div class="stat-card">
+                <span>Selected Region</span>
+                <h2>@(selectedRegion == "" ? "All Regions" : selectedRegion)</h2>
+            </div>
+
+            <div class="stat-card">
+                <span>Combined Population</span>
+                <h2>@FilteredCountries.Sum(c => c.Population ?? 0).ToString("N0")</h2>
+            </div>
+
+        </div>
+
+        <section class="dashboard-section">
+
+            <h2>Search and Filter</h2>
+
+            <div class="filter-grid">
+
+                <div>
+                    <label for="search">Country name</label>
+
+                    <input id="search"
+                           type="text"
+                           class="form-control"
+                           placeholder="Search countries..."
+                           maxlength="100"
+                           @bind="searchTerm"
+                           @bind:event="oninput" />
+                </div>
+
+                <div>
+                    <label for="region">Region</label>
+
+                    <select id="region"
+                            class="form-select"
+                            @bind="selectedRegion">
+
+                        <option value="">All regions</option>
+
+                        @foreach (var region in Regions)
+                        {
+                            <option value="@region">@region</option>
+                        }
+
+                    </select>
+                </div>
+
+                <div>
+                    <label for="sort">Sort by</label>
+
+                    <select id="sort"
+                            class="form-select"
+                            @bind="sortBy">
+
+                        <option value="nameAsc">Name (A-Z)</option>
+                        <option value="nameDesc">Name (Z-A)</option>
+                        <option value="populationDesc">Population (Highest)</option>
+                        <option value="populationAsc">Population (Lowest)</option>
+                        <option value="areaDesc">Area (Largest)</option>
+                        <option value="areaAsc">Area (Smallest)</option>
+                        <option value="densityDesc">Density (Highest)</option>
+                        <option value="densityAsc">Density (Lowest)</option>
+
+                    </select>
+                </div>
+
+                <button class="reset-button"
+                        @onclick="ResetFilters">
+                    Reset Filters
+                </button>
+
+            </div>
+
+            @if (!IsSearchValid)
+            {
+                <div class="alert alert-warning mt-3">
+                    Please enter a valid country name.
+                </div>
+            }
+
+        </section>
+
+        @if (IsSearchValid)
+        {
+            @if (TopCountries.Any())
+            {
+                <section class="dashboard-section">
+
+                    <h2>Population Comparison</h2>
+
+                    <p class="section-description">
+                        Five most populated countries in the current selection.
+                    </p>
+
+                    <div class="population-chart">
+
+                        @foreach (var country in TopCountries)
+                        {
+                            <div class="chart-row">
+
+                                <div class="chart-label">
+                                    @country.Name
+                                </div>
+
+                                <div class="chart-track">
+                                    <div class="chart-bar"
+                                         style="width: @GetBarWidth(country)%">
+                                    </div>
+                                </div>
+
+                                <div class="chart-value">
+                                    @country.Population?.ToString("N0")
+                                </div>
+
+                            </div>
+                        }
+
+                    </div>
+
+                </section>
+            }
+
+            <section class="dashboard-section">
+
+                <h2>Country Information</h2>
+
+                <p class="section-description">
+                    Showing @FilteredCountries.Count() of
+                    @countries.Count countries.
+                </p>
+
+                @if (FilteredCountries.Any())
+                {
+                    <div class="table-responsive">
+
+                        <table class="country-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Flag</th>
+                                    <th>Country</th>
+                                    <th>Capital</th>
+                                    <th>Region</th>
+                                    <th>Population</th>
+                                    <th>Area (km²)</th>
+                                    <th>Density (people/km²)</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                @foreach (var country in FilteredCountries)
+                                {
+                                    <tr>
+                                        <td class="country-flag">
+                                            @country.Flag
+                                        </td>
+
+                                        <td class="country-name">
+                                            @country.Name
+                                        </td>
+
+                                        <td>@country.Capital</td>
+                                        <td>@country.Region</td>
+
+                                        <td>
+                                            @(country.Population?.ToString("N0") ?? "N/A")
+                                        </td>
+
+                                        <td>
+                                            @(country.Area?.ToString("N0") ?? "N/A")
+                                        </td>
+
+                                        <td>
+                                            @(country.PopulationDensity?.ToString("N2") ?? "N/A")
+                                        </td>
+                                    </tr>
+                                }
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+                }
+                else
+                {
+                    <div class="status-message">
+                        No matching countries found.
+                    </div>
+                }
+
+            </section>
+        }
+    }
+
+    <footer class="dashboard-footer">
+        Country Explorer | Data provided by
+        <a href="https://countries.dev"
+           target="_blank"
+           rel="noopener noreferrer">
+            Countries.dev
+        </a>
+    </footer>
+
+</div>
 
 @code {
     private List<Country>? countries;
+
     private string searchTerm = "";
     private string selectedRegion = "";
     private string sortBy = "nameAsc";
 
+    private bool isLoading = true;
+    private string errorMessage = "";
+
     protected override async Task OnInitializedAsync()
     {
-        countries = await CountryService.GetCountriesAsync();
+        await LoadCountries();
+    }
+
+    private async Task LoadCountries()
+    {
+        isLoading = true;
+        errorMessage = "";
+
+        try
+        {
+            countries = await CountryService.GetCountriesAsync();
+
+            if (countries.Count == 0)
+            {
+                errorMessage = "No country data was returned by the API.";
+            }
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to load countries. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private bool IsSearchValid
+    {
+        get
+        {
+            return searchTerm.Length <= 100 &&
+                searchTerm.All(c =>
+                    char.IsLetter(c) ||
+                    char.IsWhiteSpace(c) ||
+                    c == '-' ||
+                    c == '\'' ||
+                    c == '’' ||
+                    c == '.' ||
+                    c == ',' ||
+                    c == '(' ||
+                    c == ')' ||
+                    c == '&');
+        }
+    }
+
+    private void ResetFilters()
+    {
+        searchTerm = "";
+        selectedRegion = "";
+        sortBy = "nameAsc";
     }
 
     private IEnumerable<string> Regions
@@ -116,7 +337,7 @@ else
     {
         get
         {
-            if (countries == null)
+            if (countries == null || !IsSearchValid)
             {
                 return new List<Country>();
             }
@@ -134,14 +355,60 @@ else
             {
                 "nameAsc" => result.OrderBy(c => c.Name),
                 "nameDesc" => result.OrderByDescending(c => c.Name),
-                "populationAsc" => result.OrderBy(c => c.Population ?? long.MaxValue),
-                "populationDesc" => result.OrderByDescending(c => c.Population),
-                "areaAsc" => result.OrderBy(c => c.Area ?? double.MaxValue),
-                "areaDesc" => result.OrderByDescending(c => c.Area),
+
+                "populationAsc" => result.OrderBy(
+                    c => c.Population ?? long.MaxValue),
+
+                "populationDesc" => result.OrderByDescending(
+                    c => c.Population),
+
+                "areaAsc" => result.OrderBy(
+                    c => c.Area ?? double.MaxValue),
+
+                "areaDesc" => result.OrderByDescending(
+                    c => c.Area),
+
+                "densityAsc" => result.OrderBy(
+                    c => c.PopulationDensity ?? double.MaxValue),
+
+                "densityDesc" => result.OrderByDescending(
+                    c => c.PopulationDensity),
+
                 _ => result
             };
 
             return result;
         }
+    }
+
+    private IEnumerable<Country> TopCountries
+    {
+        get
+        {
+            return FilteredCountries
+                .Where(c => c.Population > 0)
+                .OrderByDescending(c => c.Population)
+                .Take(5);
+        }
+    }
+
+    private string GetBarWidth(Country country)
+    {
+        double maxPopulation = TopCountries
+            .Select(c => c.Population ?? 0)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        if (maxPopulation == 0)
+        {
+            return "0";
+        }
+
+        double percentage =
+            ((country.Population ?? 0) / maxPopulation) * 100;
+
+        return percentage.ToString(
+            "F2",
+            System.Globalization.CultureInfo.InvariantCulture);
     }
 }

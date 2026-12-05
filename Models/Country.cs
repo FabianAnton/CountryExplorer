@@ -8,5 +8,18 @@
         public long? Population { get; set; }
         public double? Area { get; set; }
         public string Flag { get; set; } = "";
+
+        public double? PopulationDensity
+        {
+            get
+            {
+                if (Area == null || Area <= 0 || Population == null)
+                {
+                    return null;
+                }
+
+                return Population.Value / Area.Value;
+            }
+        }
     }
 }
