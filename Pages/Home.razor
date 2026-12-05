@@ -9,13 +9,47 @@
 
 <h1>Country Explorer</h1>
 
+<input type="text"
+       class="form-control mb-3"
+       placeholder="Search for a country..."
+       @bind="searchTerm"
+       @bind:event="oninput" />
+
+<div class="row mb-3">
+    <div class="col">
+        <label for="region">Filter by region</label>
+
+        <select id="region" class="form-select" @bind="selectedRegion">
+            <option value="">All regions</option>
+
+            @foreach (var region in Regions)
+            {
+                <option value="@region">@region</option>
+            }
+        </select>
+    </div>
+
+    <div class="col">
+        <label for="sort">Sort by</label>
+
+        <select id="sort" class="form-select" @bind="sortBy">
+            <option value="nameAsc">Name (A-Z)</option>
+            <option value="nameDesc">Name (Z-A)</option>
+            <option value="populationDesc">Population (Highest)</option>
+            <option value="populationAsc">Population (Lowest)</option>
+            <option value="areaDesc">Area (Largest)</option>
+            <option value="areaAsc">Area (Smallest)</option>
+        </select>
+    </div>
+</div>
+
 @if (countries == null)
 {
     <p>Loading countries...</p>
 }
 else
 {
-    <p>Total countries: @countries.Count</p>
+    <p>Showing @FilteredCountries.Count() of @countries.Count countries</p>
 
     <table class="table table-striped">
         <thead>
@@ -30,7 +64,7 @@ else
         </thead>
 
         <tbody>
-            @foreach (var country in countries)
+            @foreach (var country in FilteredCountries)
             {
                 <tr>
                     <td>@country.Flag</td>
@@ -43,13 +77,71 @@ else
             }
         </tbody>
     </table>
+
+    @if (!FilteredCountries.Any())
+    {
+        <p>No matching countries found.</p>
+    }
 }
 
 @code {
     private List<Country>? countries;
+    private string searchTerm = "";
+    private string selectedRegion = "";
+    private string sortBy = "nameAsc";
 
     protected override async Task OnInitializedAsync()
     {
         countries = await CountryService.GetCountriesAsync();
+    }
+
+    private IEnumerable<string> Regions
+    {
+        get
+        {
+            if (countries == null)
+            {
+                return new List<string>();
+            }
+
+            return countries
+                .Select(c => c.Region)
+                .Where(r => !string.IsNullOrWhiteSpace(r))
+                .Distinct()
+                .OrderBy(r => r);
+        }
+    }
+
+    private IEnumerable<Country> FilteredCountries
+    {
+        get
+        {
+            if (countries == null)
+            {
+                return new List<Country>();
+            }
+
+            var result = countries.Where(c =>
+                c.Name.Contains(searchTerm.Trim(),
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrEmpty(selectedRegion))
+            {
+                result = result.Where(c => c.Region == selectedRegion);
+            }
+
+            result = sortBy switch
+            {
+                "nameAsc" => result.OrderBy(c => c.Name),
+                "nameDesc" => result.OrderByDescending(c => c.Name),
+                "populationAsc" => result.OrderBy(c => c.Population ?? long.MaxValue),
+                "populationDesc" => result.OrderByDescending(c => c.Population),
+                "areaAsc" => result.OrderBy(c => c.Area ?? double.MaxValue),
+                "areaDesc" => result.OrderByDescending(c => c.Area),
+                _ => result
+            };
+
+            return result;
+        }
     }
 }
