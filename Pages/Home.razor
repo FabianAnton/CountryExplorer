@@ -1,7 +1,55 @@
 ﻿@page "/"
 
-<PageTitle>Home</PageTitle>
+@using CountryExplorer.Models
+@using CountryExplorer.Services
 
-<h1>Hello, world!</h1>
+@inject CountryService CountryService
 
-Welcome to your new app.
+<PageTitle>Country Explorer</PageTitle>
+
+<h1>Country Explorer</h1>
+
+@if (countries == null)
+{
+    <p>Loading countries...</p>
+}
+else
+{
+    <p>Total countries: @countries.Count</p>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Flag</th>
+                <th>Country</th>
+                <th>Capital</th>
+                <th>Region</th>
+                <th>Population</th>
+                <th>Area (km²)</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var country in countries)
+            {
+                <tr>
+                    <td>@country.Flag</td>
+                    <td>@country.Name</td>
+                    <td>@country.Capital</td>
+                    <td>@country.Region</td>
+                    <td>@country.Population?.ToString("N0")</td>
+                    <td>@country.Area?.ToString("N0")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<Country>? countries;
+
+    protected override async Task OnInitializedAsync()
+    {
+        countries = await CountryService.GetCountriesAsync();
+    }
+}
