@@ -1,0 +1,76 @@
+name: Country Explorer CI/CD
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-test-deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore CountryExplorer.sln
+
+      - name: Build solution
+        run: dotnet build CountryExplorer.sln -c Release --no-restore
+
+      - name: Install Playwright
+        run: pwsh CountryExplorer.Tests/bin/Release/net9.0/playwright.ps1 install --with-deps chromium
+
+      - name: Start application
+        run: |
+          dotnet run --project CountryExplorer.csproj -c Release --no-build --no-launch-profile --urls http://localhost:5000 > app.log 2>&1 &
+          
+          for i in {1..60}; do
+            if curl -fsS http://localhost:5000 > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat app.log
+          exit 1
+
+      - name: Run automated tests
+        env:
+          APP_URL: http://localhost:5000
+        run: dotnet test CountryExplorer.Tests/CountryExplorer.Tests.csproj -c Release --no-build
+
+      - name: Publish application
+        run: dotnet publish CountryExplorer.csproj -c Release -o publish
+
+      - name: Configure GitHub Pages base path
+        run: |
+          sed -i 's|<base href="/" />|<base href="/CountryExplorer/" />|g' publish/wwwroot/index.html
+          touch publish/wwwroot/.nojekyll
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: publish/wwwroot
+
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
