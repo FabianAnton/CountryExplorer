@@ -11,12 +11,8 @@ permissions:
   id-token: write
 
 jobs:
-  build-test-deploy:
+  build-and-test:
     runs-on: ubuntu-latest
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Checkout repository
@@ -39,7 +35,7 @@ jobs:
       - name: Start application
         run: |
           dotnet run --project CountryExplorer.csproj -c Release --no-build --no-launch-profile --urls http://localhost:5000 > app.log 2>&1 &
-          
+
           for i in {1..60}; do
             if curl -fsS http://localhost:5000 > /dev/null; then
               exit 0
@@ -69,8 +65,20 @@ jobs:
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages
           path: publish/wwwroot
 
+  deploy:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
